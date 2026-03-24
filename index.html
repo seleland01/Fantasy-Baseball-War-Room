@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚾ Draft War Room 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; }
+  body { background: #06090d; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useMemo } = React;
+
+// SCORING: TB+1, BB+1, R+1, RBI+1, SB+1, K-1 (batting)
+// IP+3, ER-2, W+3, L-3, SV+3, BS-3, K+1, H-1, BB-1, QS+3, HD+3 (pitching)
+// PRIMARY ADP: ESPN Points League (Cockcroft, Mar 17 2026)
+// SECONDARY: DraftBuddy consensus (CBS+ESPN+Fantrax+NFBC)
+
+const PLAYERS = [
+  { id:1,   name:"Shohei Ohtani",         team:"LAD", pos:"SP",  adp:1,   pts:720, note:"Two-way in 2026. SP+DH eligible. Untouchable #1 overall." },
+  { id:2,   name:"Aaron Judge",           team:"NYY", pos:"OF",  adp:2,   pts:575, note:"HR machine. Low K for his power. R+RBI+TB elite." },
+  { id:3,   name:"Juan Soto",             team:"NYM", pos:"OF",  adp:3,   pts:510, note:"OBP monster. BB+TB+R elite. Low K a massive plus." },
+  { id:4,   name:"Paul Skenes",           team:"PIT", pos:"SP",  adp:4,   pts:600, note:"#4 ESPN points. Year 2 IP leap — K/9 elite." },
+  { id:5,   name:"Bobby Witt Jr.",        team:"KC",  pos:"SS",  adp:5,   pts:542, note:"Best SS. SB+HR+low K+RBI. Perfect format fit." },
+  { id:6,   name:"Tarik Skubal",          team:"DET", pos:"SP",  adp:6,   pts:625, note:"Elite. 200+ IP, best K/BB in MLB. QS machine." },
+  { id:7,   name:"Jose Ramirez",          team:"CLE", pos:"3B",  adp:7,   pts:528, note:"SB+power+low K+RBI. Perfect fit. Never misses." },
+  { id:8,   name:"Garrett Crochet",       team:"BOS", pos:"SP",  adp:8,   pts:552, note:"IP king. 200+ IP target, elite K/9." },
+  { id:9,   name:"Kyle Tucker",           team:"LAD", pos:"OF",  adp:9,   pts:462, note:"SB+power+low K. LAD lineup = R/RBI upgrade." },
+  { id:10,  name:"Ronald Acuna Jr.",      team:"ATL", pos:"OF",  adp:10,  pts:505, note:"Return from ACL. SB+power elite when healthy." },
+  { id:11,  name:"Ketel Marte",           team:"ARI", pos:"2B",  adp:11,  pts:438, note:"★ VALUE: #11 ESPN pts vs #28 consensus. Low K+power+speed." },
+  { id:12,  name:"Cristopher Sanchez",    team:"PHI", pos:"SP",  adp:12,  pts:508, note:"★ MASSIVE VALUE: #12 ESPN pts vs #27 consensus. Elite contact mgmt SP." },
+  { id:13,  name:"Cal Raleigh",           team:"SEA", pos:"C",   adp:13,  pts:345, note:"Best C in baseball. Power elite. Draft early — C runs fast." },
+  { id:14,  name:"Fernando Tatis Jr.",    team:"SD",  pos:"OF",  adp:14,  pts:445, note:"HR+SB. K rate manageable. Elite ceiling." },
+  { id:15,  name:"Logan Gilbert",         team:"SEA", pos:"SP",  adp:15,  pts:492, note:"★ HUGE VALUE: #15 ESPN pts vs #38 consensus. 220+ IP, elite BB rate." },
+  { id:16,  name:"Junior Caminero",       team:"TB",  pos:"3B",  adp:16,  pts:462, note:"Breakout superstar. Elite power+avg. ADP rising fast." },
+  { id:17,  name:"Corbin Carroll",        team:"ARI", pos:"OF",  adp:17,  pts:490, note:"Full breakout. Elite SB+power+low K." },
+  { id:18,  name:"Gunnar Henderson",      team:"BAL", pos:"SS",  adp:18,  pts:450, note:"HR+SB+improving K rate. Top-3 SS." },
+  { id:19,  name:"Yoshinobu Yamamoto",    team:"LAD", pos:"SP",  adp:19,  pts:520, note:"Elite when healthy. K+IP+QS all elite." },
+  { id:20,  name:"Bryan Woo",             team:"SEA", pos:"SP",  adp:20,  pts:475, note:"Emerging ace. Low WHIP, elite command. Great QS rate." },
+  { id:21,  name:"Kyle Schwarber",        team:"PHI", pos:"OF",  adp:21,  pts:415, note:"HR+BB+R machine. K elevated but power compensates." },
+  { id:22,  name:"Logan Webb",            team:"SF",  pos:"SP",  adp:22,  pts:468, note:"★ VALUE: #22 ESPN pts vs #44 consensus. GB workhorse, QS elite." },
+  { id:23,  name:"Manny Machado",         team:"SD",  pos:"3B",  adp:23,  pts:362, note:"Low K, consistent TB production. Reliable." },
+  { id:24,  name:"Hunter Brown",          team:"HOU", pos:"SP",  adp:24,  pts:482, note:"Breakout complete. 200+ IP, legit SP1 now." },
+  { id:25,  name:"Julio Rodriguez",       team:"SEA", pos:"OF",  adp:25,  pts:452, note:"SB+power. K improving each season." },
+  { id:26,  name:"Vladimir Guerrero Jr.", team:"TOR", pos:"1B",  adp:26,  pts:432, note:"Low K+power. Perfect fit for this scoring." },
+  { id:27,  name:"William Contreras",     team:"MIL", pos:"C",   adp:27,  pts:282, note:"★ VALUE: #27 ESPN pts vs #56 consensus. Power+low K." },
+  { id:28,  name:"Max Fried",             team:"NYY", pos:"SP",  adp:28,  pts:460, note:"Low WHIP, QS elite. NYY run support boosts W." },
+  { id:29,  name:"Chris Sale",            team:"ATL", pos:"SP",  adp:29,  pts:498, note:"QS rate elite when healthy. Durability the only concern." },
+  { id:30,  name:"Joe Ryan",              team:"MIN", pos:"SP",  adp:30,  pts:420, note:"★ MASSIVE VALUE: #30 ESPN pts. Low walk, eats innings, QS rate solid." },
+  { id:31,  name:"Alex Bregman",          team:"CHC", pos:"3B",  adp:31,  pts:322, note:"NOW CHC. Low K rate, elite OBP. Multi-eligible." },
+  { id:32,  name:"Yordan Alvarez",        team:"HOU", pos:"OF",  adp:32,  pts:478, note:"TB monster. Surprisingly low K for a masher." },
+  { id:33,  name:"Jesus Luzardo",         team:"PHI", pos:"SP",  adp:33,  pts:465, note:"NEW. #33 ESPN pts. PHI SP — elite K rate+command." },
+  { id:34,  name:"Jacob deGrom",          team:"TEX", pos:"SP",  adp:34,  pts:445, note:"Return from TJ. Elite ceiling. Heavy spring monitor." },
+  { id:35,  name:"Jackson Chourio",       team:"MIL", pos:"OF",  adp:35,  pts:435, note:"Ascending star. SB+power+improving contact. Age-22." },
+  { id:36,  name:"Francisco Lindor",      team:"NYM", pos:"SS",  adp:36,  pts:448, note:"ESPN points has #14 — consensus #23. Power+SB+low K." },
+  { id:37,  name:"Trea Turner",           team:"PHI", pos:"SS",  adp:37,  pts:425, note:"SB+power+low K. PHI lineup stacked." },
+  { id:38,  name:"Pete Alonso",           team:"BAL", pos:"1B",  adp:38,  pts:385, note:"Now BAL. HR+RBI machine. K elevated but raw power massive." },
+  { id:39,  name:"Roman Anthony",         team:"BOS", pos:"OF",  adp:39,  pts:395, note:"Rising fast. ESPN #33. Top BOS prospect — power+OBP+SB." },
+  { id:40,  name:"Mookie Betts",          team:"LAD", pos:"SS",  adp:40,  pts:440, note:"SS eligible. SB+HR+low K. LAD = premium R/RBI." },
+  { id:41,  name:"Zach Neto",             team:"LAA", pos:"SS",  adp:41,  pts:420, note:"Full breakout. Power+SB emerging. Real top-40 talent." },
+  { id:42,  name:"James Wood",            team:"WSH", pos:"OF",  adp:42,  pts:428, note:"Monster prospect. Power+SB+low K. Top-15 talent at discount." },
+  { id:43,  name:"Brent Rooker",          team:"ATH", pos:"OF",  adp:43,  pts:385, note:"Power bat. HR+RBI upside. K rate the only knock." },
+  { id:44,  name:"Cole Ragans",           team:"KC",  pos:"SP",  adp:45,  pts:468, note:"Elite SP. K rate elite, solid IP, low walk rate." },
+  { id:45,  name:"Rafael Devers",         team:"SF",  pos:"1B",  adp:46,  pts:400, note:"Now SF. HR/RBI monster. ⚠️ Hamstring in spring — monitor." },
+  { id:46,  name:"Wyatt Langford",        team:"TEX", pos:"OF",  adp:47,  pts:415, note:"ESPN=69 (K penalty), consensus=46. Buy at consensus price." },
+  { id:47,  name:"Freddy Peralta",        team:"NYM", pos:"SP",  adp:48,  pts:420, note:"Now NYM. K upside elite. IP workload only concern." },
+  { id:48,  name:"Bryce Harper",          team:"PHI", pos:"1B",  adp:49,  pts:452, note:"TB machine+elite OBP. BB points stack up fast." },
+  { id:49,  name:"Vinnie Pasquantino",    team:"KC",  pos:"1B",  adp:50,  pts:355, note:"NEW. ESPN #50 in pts. Low K, solid OBP, power developing." },
+  { id:50,  name:"Freddie Freeman",       team:"LAD", pos:"1B",  adp:51,  pts:468, note:"Contact+power+RBI. Low K rate HUGE in this scoring." },
+  { id:51,  name:"Edwin Diaz",            team:"LAD", pos:"RP",  adp:52,  pts:305, note:"Now LAD closer. NFBC=33, ESPN=53. SV+K elite." },
+  { id:52,  name:"Mason Miller",          team:"SD",  pos:"RP",  adp:53,  pts:282, note:"Now SD. NFBC=28, ESPN=51. Pure gas closer." },
+  { id:53,  name:"Matt Olson",            team:"ATL", pos:"1B",  adp:54,  pts:378, note:"HR+RBI machine. K rate slight drag." },
+  { id:54,  name:"Andres Munoz",          team:"SEA", pos:"RP",  adp:55,  pts:295, note:"Elite K/9. SV+HD combo. NFBC=43. Buy." },
+  { id:55,  name:"Brice Turang",          team:"MIL", pos:"2B",  adp:56,  pts:360, note:"ESPN=67 (K penalty), consensus=45. Buy at consensus." },
+  { id:56,  name:"Austin Riley",          team:"ATL", pos:"3B",  adp:57,  pts:412, note:"TB machine. ESPN lower, consensus=55." },
+  { id:57,  name:"Jackson Merrill",       team:"SD",  pos:"OF",  adp:58,  pts:412, note:"Breakout. Power+improving K rate." },
+  { id:58,  name:"CJ Abrams",             team:"WSH", pos:"SS",  adp:59,  pts:380, note:"SB+power emerging. Low K developing." },
+  { id:59,  name:"Jarren Duran",          team:"BOS", pos:"OF",  adp:60,  pts:370, note:"SB+contact. Low K massive plus here." },
+  { id:60,  name:"Pete Crow-Armstrong",   team:"CHC", pos:"OF",  adp:61,  pts:430, note:"Consensus=33 but ESPN pts=54. Buy at consensus price." },
+  { id:61,  name:"Byron Buxton",          team:"MIN", pos:"OF",  adp:62,  pts:372, note:"NEW. Consensus=61. Power+SB elite when healthy. Injury risk." },
+  { id:62,  name:"Geraldo Perdomo",       team:"ARI", pos:"SS",  adp:63,  pts:345, note:"NEW. Consensus=62. Elite contact, low K, SB upside." },
+  { id:63,  name:"Jhoan Duran",           team:"PHI", pos:"RP",  adp:64,  pts:285, note:"Now PHI. NFBC=46, ESPN=56. Electric HD+SV." },
+  { id:64,  name:"Maikel Garcia",         team:"KC",  pos:"3B",  adp:65,  pts:340, note:"NEW. Consensus=64. SB+contact at 3B. Speed value." },
+  { id:65,  name:"Cody Bellinger",        team:"NYY", pos:"OF",  adp:66,  pts:352, note:"NEW. Consensus=66. Now NYY. Power+SB+lineup boost." },
+  { id:66,  name:"Seiya Suzuki",          team:"CHC", pos:"OF",  adp:68,  pts:355, note:"Low K, solid TB. Underrated for this format." },
+  { id:67,  name:"George Kirby",          team:"SEA", pos:"SP",  adp:69,  pts:348, note:"Elite BB rate. Consistent QS." },
+  { id:68,  name:"Josh Naylor",           team:"SEA", pos:"1B",  adp:70,  pts:345, note:"Now SEA. RBI upside, avg K rate." },
+  { id:69,  name:"Ben Rice",              team:"NYY", pos:"C",   adp:71,  pts:268, note:"NEW. C/1B eligible. Batting leadoff NYY — premium PA." },
+  { id:70,  name:"Shea Langeliers",       team:"ATH", pos:"C",   adp:72,  pts:295, note:"Power bat at C. K rate the concern." },
+  { id:71,  name:"Tyler O'Neill",         team:"BOS", pos:"OF",  adp:75,  pts:342, note:"Power upside. K risk real." },
+  { id:72,  name:"Lawrence Butler",       team:"OAK", pos:"OF",  adp:78,  pts:338, note:"Breakout. SB+developing power." },
+  { id:73,  name:"Emmanuel Clase",        team:"CLE", pos:"RP",  adp:80,  pts:318, note:"Elite closer. SV volume+elite ratios." },
+  { id:74,  name:"Tanner Scott",          team:"LAD", pos:"RP",  adp:82,  pts:258, note:"HD gold mine in LAD pen. 3 pts per hold." },
+  { id:75,  name:"Marcus Semien",         team:"TEX", pos:"2B",  adp:240, pts:290, note:"🚨 FADE: Hitting under .200 with near-30% K rate in spring. ADP falling hard. Two straight down seasons. Avoid at current price." },
+  { id:76,  name:"Ozzie Albies",          team:"ATL", pos:"2B",  adp:87,  pts:328, note:"Power+SB. Injury risk." },
+  { id:77,  name:"Ryan Helsley",          team:"STL", pos:"RP",  adp:88,  pts:298, note:"Elite K closer. SV+HD upside." },
+  { id:78,  name:"Jose Altuve",           team:"HOU", pos:"2B",  adp:90,  pts:345, note:"SB+low K. Great format fit." },
+  { id:79,  name:"Willy Adames",          team:"SF",  pos:"SS",  adp:92,  pts:362, note:"Power upside, solid K rate." },
+  { id:80,  name:"Adley Rutschman",       team:"BAL", pos:"C",   adp:94,  pts:290, note:"Elite C OBP+power+low K." },
+  { id:81,  name:"Victor Scott II",       team:"STL", pos:"OF",  adp:96,  pts:280, note:"Elite speed. 60+ SB potential." },
+  { id:82,  name:"Zack Wheeler",          team:"PHI", pos:"SP",  adp:98,  pts:510, note:"⚠️ Vascular surgery, starts on IL. Progressing well. Risk/reward." },
+  { id:83,  name:"Tanner Bibee",          team:"CLE", pos:"SP",  adp:100, pts:358, note:"Solid ratios, 180 IP projection." },
+  { id:84,  name:"Mitch Keller",          team:"PIT", pos:"SP",  adp:105, pts:325, note:"200+ IP workhorse. QS rate solid." },
+  { id:85,  name:"Jeremy Peña",           team:"HOU", pos:"SS",  adp:108, pts:330, note:"Low K, improving power. Underrated." },
+  { id:86,  name:"Ke'Bryan Hayes",        team:"PIT", pos:"3B",  adp:112, pts:298, note:"Low K, solid contact. Sneaky SB value." },
+  { id:87,  name:"Jordan Westburg",       team:"BAL", pos:"3B",  adp:500, pts:100, note:"🚨 DO NOT DRAFT: Partially torn UCL. Out through April with no clear return timeline. Remove from consideration." },
+  { id:88,  name:"Alec Bohm",             team:"PHI", pos:"3B",  adp:118, pts:278, note:"Contact bat, low K, PHI lineup depth." },
+  { id:89,  name:"Ryan Mountcastle",      team:"BAL", pos:"1B",  adp:122, pts:295, note:"Power bat. K rate manageable." },
+  { id:90,  name:"Ceddanne Rafaela",      team:"BOS", pos:"OF",  adp:125, pts:328, note:"Elite SB. Contact over power." },
+  { id:91,  name:"Triston Casas",         team:"BOS", pos:"1B",  adp:128, pts:282, note:"BB+power combo. Low K is a big plus." },
+  { id:92,  name:"Brendan Donovan",       team:"STL", pos:"2B",  adp:132, pts:272, note:"Elite OBP, low K. Multi-position eligible." },
+  { id:93,  name:"Dean Kremer",           team:"BAL", pos:"SP",  adp:135, pts:318, note:"Underrated QS rate. Deep league value." },
+  { id:94,  name:"Alejandro Kirk",        team:"TOR", pos:"C",   adp:138, pts:222, note:"OBP machine. Low K — excellent for this format." },
+  { id:95,  name:"Edouard Julien",        team:"MIN", pos:"2B",  adp:142, pts:262, note:"BB machine+low K. Criminally underrated here." },
+  { id:96,  name:"MacKenzie Gore",        team:"WSH", pos:"SP",  adp:145, pts:375, note:"K upside, improving control. Sleeper SP." },
+  { id:97,  name:"Mark Vientos",          team:"NYM", pos:"3B",  adp:148, pts:262, note:"Power breakout. HR upside in NYM lineup." },
+  { id:98,  name:"JP Crawford",           team:"SEA", pos:"SS",  adp:152, pts:260, note:"Elite OBP, low K. Undervalued in this scoring." },
+  { id:99,  name:"Nick Gonzales",         team:"PIT", pos:"2B",  adp:155, pts:250, note:"Breakout candidate. Power+speed combo." },
+  { id:100, name:"Hunter Greene",         team:"CIN", pos:"SP",  adp:330, pts:200, note:"🚨 DO NOT DRAFT: Elbow MRI confirmed issue. ADP crashed from 42 to 330+. Wait until fully cleared." },
+  { id:101, name:"Zac Gallen",            team:"ARI", pos:"SP",  adp:162, pts:335, note:"QS machine when healthy. Low walk rate." },
+  { id:102, name:"Josh Hader",            team:"HOU", pos:"RP",  adp:230, pts:200, note:"🚨 INJURY: Bicep inflammation, no timeline to throw. Bryan Abreu is the safer HOU closer play. ADP tumbling." },
+  { id:103, name:"Ha-Seong Kim",          team:"SD",  pos:"SS",  adp:168, pts:250, note:"Return from injury. SB+multi-eligible." },
+  { id:104, name:"Corbin Burnes",         team:"ARI", pos:"SP",  adp:250, pts:400, note:"⚠️ INJURY: Starts 2026 season on IL. ADP should reflect risk — push to round 20+ only. Elite ceiling if/when healthy." },
+  { id:105, name:"Nathaniel Lowe",        team:"TEX", pos:"1B",  adp:175, pts:308, note:"Elite OBP+low K. Perfect fit for this scoring." },
+  { id:106, name:"Patrick Bailey",        team:"SF",  pos:"C",   adp:178, pts:215, note:"Defense-first but improving bat. Low K rate." },
+  { id:107, name:"Zack Gelof",            team:"OAK", pos:"2B",  adp:182, pts:242, note:"HR+SB combo. K rate improving." },
+  { id:108, name:"Tyler Black",           team:"MIL", pos:"2B",  adp:185, pts:250, note:"BB+SB combo. Low K upside." },
+  { id:109, name:"Brady Singer",          team:"KC",  pos:"SP",  adp:188, pts:242, note:"Command arm. Solid QS rate, modest K." },
+  { id:110, name:"Adolis Garcia",         team:"TEX", pos:"OF",  adp:192, pts:255, note:"HR power. K rate is the main drag." },
+  { id:111, name:"Anthony Volpe",         team:"NYY", pos:"SS",  adp:195, pts:242, note:"SB upside. K rate improving in year 3." },
+  { id:112, name:"Masyn Winn",            team:"STL", pos:"SS",  adp:198, pts:228, note:"Elite speed. SB machine with green light." },
+  { id:113, name:"Bo Naylor",             team:"CLE", pos:"C",   adp:202, pts:198, note:"Power upside. K rate improving." },
+  { id:114, name:"Aaron Nola",            team:"PHI", pos:"SP",  adp:205, pts:278, note:"Consistent QS arm. Command-based workhorse." },
+  { id:115, name:"TJ Friedl",             team:"CIN", pos:"OF",  adp:208, pts:238, note:"Elite SB. Low K huge in this format." },
+  { id:116, name:"Luis Castillo",         team:"SEA", pos:"SP",  adp:212, pts:272, note:"Workhorse. Solid ratios, reliable innings." },
+  { id:117, name:"Randy Arozarena",       team:"SEA", pos:"OF",  adp:215, pts:222, note:"SB+power. K rate manageable." },
+  { id:118, name:"Bowden Francis",        team:"TOR", pos:"SP",  adp:218, pts:225, note:"Late sleeper. Big K upside, command developing." },
+  { id:119, name:"Andres Gimenez",        team:"CLE", pos:"2B",  adp:222, pts:225, note:"Return from injury. Low K, SB upside." },
+  { id:120, name:"Pete Fairbanks",        team:"TB",  pos:"RP",  adp:225, pts:240, note:"Elite K, solid save volume." },
+  { id:121, name:"Ezequiel Tovar",        team:"COL", pos:"SS",  adp:232, pts:235, note:"Coors boost. Power+SB combo." },
+  { id:122, name:"Kevin Gausman",         team:"TOR", pos:"SP",  adp:235, pts:260, note:"Splitter dominant. Low WHIP, solid QS rate." },
+  { id:123, name:"Alexis Diaz",           team:"CIN", pos:"RP",  adp:242, pts:236, note:"SV volume with K upside." },
+  { id:124, name:"Chris Bassitt",         team:"TOR", pos:"SP",  adp:245, pts:238, note:"Workhorse. 190+ IP, QS rate every year." },
+  { id:125, name:"Sal Frelick",           team:"MIL", pos:"OF",  adp:248, pts:202, note:"Contact bat, low K. SB upside." },
+  { id:126, name:"Brooks Lee",            team:"MIN", pos:"SS",  adp:252, pts:212, note:"Top prospect. Contact+developing power." },
+  { id:127, name:"Jackson Holliday",      team:"BAL", pos:"SS",  adp:255, pts:180, note:"⚠️ Opening day IL (hamate surgery). Mid-May return. Deep sleeper only." },
+  { id:128, name:"Evan Carter",           team:"TEX", pos:"OF",  adp:258, pts:206, note:"Elite prospect. OBP+SB+low K ceiling." },
+  { id:129, name:"Kerry Carpenter",       team:"DET", pos:"OF",  adp:262, pts:194, note:"Power upside. K rate manageable." },
+  { id:130, name:"Brenton Doyle",         team:"COL", pos:"OF",  adp:265, pts:198, note:"SB+power in Coors. K rate is real." },
+  { id:131, name:"David Bednar",          team:"PIT", pos:"RP",  adp:268, pts:228, note:"Save volume, low ERA projection." },
+  { id:132, name:"Druw Jones",            team:"ARI", pos:"OF",  adp:272, pts:225, note:"Top prospect. SB+power. Elite tools." },
+  { id:133, name:"Kodai Senga",           team:"NYM", pos:"SP",  adp:275, pts:220, note:"Return from shoulder injury. Elite ceiling if healthy." },
+  { id:134, name:"Gavin Williams",        team:"CLE", pos:"SP",  adp:278, pts:295, note:"Big K upside. Command improving." },
+  { id:135, name:"Andrew Abbott",         team:"CIN", pos:"SP",  adp:282, pts:196, note:"Elite K rate. Command is the only issue." },
+  { id:136, name:"Roki Sasaki",           team:"LAD", pos:"SP",  adp:285, pts:255, note:"Elite stuff. Year 2 US — IP limits but ceiling huge." },
+  { id:137, name:"Jackson Jobe",          team:"DET", pos:"SP",  adp:288, pts:215, note:"Top DET prospect. SP1 ceiling, call-up watch." },
+  { id:138, name:"Justin Steele",         team:"CHC", pos:"SP",  adp:292, pts:215, note:"Return from injury. Low WHIP, QS upside." },
+  { id:139, name:"Jeff Hoffman",          team:"PHI", pos:"RP",  adp:295, pts:198, note:"HD machine in elite PHI pen. 3 pts per hold." },
+  { id:140, name:"Yennier Cano",          team:"BAL", pos:"RP",  adp:298, pts:175, note:"Elite K/9. HD gold in BAL pen." },
+  { id:141, name:"Harry Ford",            team:"SEA", pos:"C",   adp:302, pts:178, note:"C eligible prospect. Elite SB machine." },
+  { id:142, name:"Jake Burger",           team:"MIA", pos:"1B",  adp:305, pts:245, note:"HR power, elevated K. Worth the gamble late." },
+  { id:143, name:"Eddys Leonard",         team:"LAD", pos:"3B",  adp:308, pts:242, note:"Elite LAD prospect. Could rocket mid-season." },
+  { id:144, name:"Kyle Harrison",         team:"SF",  pos:"SP",  adp:312, pts:168, note:"K arm. Control is the key to breakout." },
+  { id:145, name:"Carlos Rodon",          team:"NYY", pos:"SP",  adp:318, pts:255, note:"Massive K upside when healthy. Pure health gamble." },
+  { id:146, name:"Jonathan Aranda",       team:"TB",  pos:"1B",  adp:320, pts:235, note:"SLEEPER. .316 avg in 2025, everyday role locked in TB." },
+  { id:147, name:"Max Meyer",             team:"MIA", pos:"SP",  adp:322, pts:232, note:"Breakout candidate. Elite stuff, improving command." },
+  { id:148, name:"Tobias Myers",          team:"MIL", pos:"SP",  adp:325, pts:184, note:"Sneaky MIL rotation arm. Low WHIP upside." },
+  { id:149, name:"Ryan Walker",           team:"SF",  pos:"RP",  adp:330, pts:188, note:"High-leverage SF arm. HD+closer upside." },
+  { id:150, name:"Esteury Ruiz",          team:"OAK", pos:"OF",  adp:335, pts:222, note:"Pure elite speed. 50+ SB if he gets on base." },
+
+  // ══════════════════════════════════════════════════════════════
+  // 🔥 SLEEPERS & RISERS — Updated March 24 2026
+  // Sources: ESPN, CBS, Yahoo, FantasyPros, RotoBaller, NBC Sports
+  // ══════════════════════════════════════════════════════════════
+
+  // 🔥 HOTTEST NAME RIGHT NOW
+  { id:200, name:"Matt McLain",           team:"CIN", pos:"2B",  adp:150, pts:352, note:"🔥 HOTTEST PLAYER IN BASEBALL. Led all MLB in AVG (.553+), HR, hits, runs this spring. 25/25 profile (.290/.350/.507 in debut). ADP rocketing — get him NOW before he climbs further." },
+
+  // 🟢 CONSENSUS SLEEPERS
+  { id:201, name:"Daylen Lile",           team:"WSH", pos:"OF",  adp:195, pts:310, note:"🟢 SLEEPER. Slashed .299/.437/.498 in MLB debut with 92nd pct sprint speed + 11 triples. Batting 3rd in WSH lineup. BB+SB+low K = perfect format fit." },
+  { id:202, name:"Trevor Rogers",         team:"BAL", pos:"SP",  adp:165, pts:385, note:"🟢 SLEEPER. 1.81 ERA, 0.90 WHIP in 18 starts in 2025. Went 6+ IP in 13/18 starts. Nobody believes it — outside top-150 ADP. Steal for your IP-heavy scoring." },
+  { id:203, name:"Parker Messick",        team:"CLE", pos:"SP",  adp:245, pts:318, note:"🟢 SLEEPER. Made CLE rotation — 38:6 K:BB in 7 late-season starts. CLE develops pitchers. Nearly free in drafts right now." },
+  { id:204, name:"Mick Abel",             team:"MIN", pos:"SP",  adp:230, pts:305, note:"🟢 SLEEPER. Won MIN rotation spot. 2.00 ERA + 30.3% K rate in 18 spring IP. Pablo Lopez out for season = more opportunity. ADP rising fast." },
+  { id:205, name:"Nico Wetherholt",       team:"STL", pos:"2B",  adp:220, pts:278, note:"🟢 SLEEPER. MLB Pipeline #5 overall prospect. .386 OBP, 9 BB vs 7 K in spring. Making Cards' Opening Day roster. Sub-10% K rate is gold in this format." },
+  { id:206, name:"Andrew Vaughn",         team:"MIL", pos:"1B",  adp:210, pts:285, note:"🟢 SLEEPER. .308/.375/.493 with 9 HR in 64 games after MIL trade. Projecting .270/20-25 HR/90 RBI everyday. Still outside top-200 ADP." },
+  { id:207, name:"Emmet Sheehan",         team:"LAD", pos:"SP",  adp:275, pts:268, note:"🟢 SLEEPER. 2.82 ERA, 0.97 WHIP, 30.6% K rate in 2025. 88th+ pct in xERA, whiff, chase rate. LAD behind him. IP limits the only concern." },
+  { id:208, name:"Max Muncy",             team:"LAD", pos:"3B",  adp:205, pts:278, note:"🟢 SLEEPER. Started wearing glasses mid-2025 → 166 wRC+, 19 HR, .970 OPS rest of season. Projects 25-30 HR in LAD lineup. BB rate = massive BB points." },
+  { id:209, name:"Caleb Durbin",          team:"BOS", pos:"2B",  adp:215, pts:268, note:"🟢 SLEEPER. .256/11 HR/18 SB as a rookie with sub-10% K rate. Now in BOS where his pull swing benefits from Fenway. Low K + SB in good lineup." },
+  { id:210, name:"Jordan Lawlar",         team:"ARI", pos:"SS",  adp:225, pts:262, note:"🟢 RISER. .282/.391/.615 with 4 HR in spring transitioning to CF. Post-hype prospect with clear everyday role. Power emerging." },
+  { id:211, name:"Konnor Griffin",        team:"PIT", pos:"SS",  adp:180, pts:285, note:"🟢 RISER. MLB Pipeline #2 overall prospect. ADP ~180 but could rocket into top-50 if PIT puts him on Opening Day roster. CHECK STATUS DAY OF DRAFT." },
+  { id:212, name:"Cade Cavalli",          team:"WSH", pos:"SP",  adp:280, pts:252, note:"🟢 SLEEPER. Underlying metrics haven't translated yet — results lagging the stuff. Top-prospect upside at near-free ADP." },
+  { id:213, name:"Bryan Abreu",           team:"HOU", pos:"RP",  adp:222, pts:245, note:"🟢 RISER. With Hader's bicep inflammation, Abreu is the safer HOU closer play right now. ADP rising from 244 to 221." },
+  { id:214, name:"Ryan Pepiot",           team:"TB",  pos:"SP",  adp:238, pts:258, note:"🟢 SLEEPER. Moving BACK to Tropicana Field — had 1.07 WHIP + 28.4% K rate in 14 home starts there in 2024. Park correction is real." },
+  { id:215, name:"Drew Rasmussen",        team:"TB",  pos:"SP",  adp:240, pts:248, note:"🟢 RISER. Named TB Opening Day starter. Returning to pitcher-friendly Tropicana Field. Spring concerns overblown per team." },
+  { id:217, name:"Daulton Varsho",        team:"TOR", pos:"C",   adp:255, pts:235, note:"C/OF eligible. SB+power. Late C depth option." },
+  { id:218, name:"Tyler Megill",          team:"MIL", pos:"RP",  adp:168, pts:242, note:"🟢 RISER. Appears to be reclaiming MIL closer role over Abner Uribe. 35-save potential at ADP 166. Check closer situation day of draft." },
+  { id:219, name:"Lenyn Sosa",            team:"CWS", pos:"SS",  adp:290, pts:235, note:"🟢 SLEEPER. .264/.293/.434 with 22 HR in 518 AB. 90.7 mph avg exit velo (top 26%). Power metrics legit. Deep value." },
+  { id:220, name:"Jonathan Aranda",       team:"TB",  pos:"1B",  adp:295, pts:235, note:"🟢 SLEEPER. .316 avg, .833 OPS, 14 HR in 106 games in 2025. Everyday role locked. SportsLine model loves — ranking above Naylor and Rice." },
+
+  // ⚠️ INJURY / FADE FLAGS
+  { id:221, name:"Spencer Strider",       team:"ATL", pos:"SP",  adp:180, pts:280, note:"⚠️ RISK: Velocity sitting 94-95 mph, down from pre-TJ levels. ADP ~55-180 in various formats carries real risk. Monitor closely." },
+
+].filter((p, idx, arr) => 
+    arr.findIndex(q => q.id === p.id) === idx  // remove duplicate ids
+  )
+  .sort((a, b) => a.adp - b.adp);
+
+const POSITIONS = ["ALL","SP","RP","C","1B","2B","3B","SS","OF"];
+const NUM_TEAMS = 10;
+const NUM_ROUNDS = 27;
+const YOUR_TEAM = 0;
+const TEAM_NAMES = ["Your Team","Team 2","Team 3","Team 4","Team 5","Team 6","Team 7","Team 8","Team 9","Team 10"];
+
+const POS_COLORS = {
+  SP:  { bg:"#1a3a5c", text:"#5bc4ff", border:"#2a5a8c" },
+  RP:  { bg:"#2a1a4a", text:"#b88aff", border:"#4a2a7a" },
+  C:   { bg:"#3a2a0a", text:"#ffb830", border:"#6a4a0a" },
+  "1B":{ bg:"#1a3a20", text:"#50e878", border:"#2a6a30" },
+  "2B":{ bg:"#1a3a20", text:"#50e878", border:"#2a6a30" },
+  "3B":{ bg:"#1a3a20", text:"#50e878", border:"#2a6a30" },
+  SS:  { bg:"#1a3a20", text:"#50e878", border:"#2a6a30" },
+  OF:  { bg:"#3a1a1a", text:"#ff7a7a", border:"#6a2a2a" },
+};
+
+// ROSTER SLOTS for needs analysis
+const ROSTER_SLOTS = [
+  { slot:"C",      eligible:["C"],                        need:1 },
+  { slot:"1B",     eligible:["1B"],                       need:1 },
+  { slot:"2B",     eligible:["2B"],                       need:1 },
+  { slot:"3B",     eligible:["3B"],                       need:1 },
+  { slot:"SS",     eligible:["SS"],                       need:1 },
+  { slot:"2B/SS",  eligible:["2B","SS"],                  need:1 },
+  { slot:"1B/3B",  eligible:["1B","3B"],                  need:1 },
+  { slot:"OF",     eligible:["OF"],                       need:5 },
+  { slot:"UTIL",   eligible:["C","1B","2B","3B","SS","OF"],need:1 },
+  { slot:"SP",     eligible:["SP"],                       need:6 },
+  { slot:"RP",     eligible:["RP"],                       need:3 },
+];
+
+// Scarcity: pts drop-off steepness by position (10=must draft now, 2=can wait)
+const SCARCITY = {
+  C:   { score:10, label:"CRITICAL", color:"#ff5020", reason:"Only 2 elite Cs in top 100. Huge cliff after Raleigh & Contreras." },
+  "3B":{ score:9,  label:"URGENT",   color:"#ff7020", reason:"Ramirez/Caminero are unicorns. 230pt P1→P6 gap. Don't wait." },
+  SS:  { score:8,  label:"URGENT",   color:"#ff7020", reason:"122pt gap in top 5. After Abrams, quality drops fast." },
+  RP:  { score:7,  label:"HIGH",     color:"#ffaa30", reason:"Closer jobs scarce. 3 bullpen slots need elite arms." },
+  SP:  { score:6,  label:"HIGH",     color:"#ffaa30", reason:"Points format inflates SP. Top arms huge edge vs consensus." },
+  "2B":{ score:5,  label:"MEDIUM",   color:"#ffe030", reason:"Marte/Chisholm elite, then workable depth." },
+  "1B":{ score:4,  label:"MEDIUM",   color:"#ffe030", reason:"Decent depth. Freeman/Harper/Guerrero are the tiers." },
+  OF:  { score:2,  label:"CAN WAIT", color:"#50e878", reason:"5 slots + deepest position. Gradual decline. Never reach." },
+};
+
+function getRosterNeeds(yourPicks) {
+  const assigned = new Set();
+  const filled = {};
+  ROSTER_SLOTS.forEach(s => { filled[s.slot] = 0; });
+  ROSTER_SLOTS.forEach(({ slot, eligible, need }) => {
+    let count = 0;
+    yourPicks.forEach(({ player }) => {
+      if (count < need && !assigned.has(player.id) && eligible.includes(player.pos)) {
+        assigned.add(player.id);
+        count++;
+      }
+    });
+    filled[slot] = count;
+  });
+  return ROSTER_SLOTS.map(({ slot, eligible, need }) => ({
+    slot, eligible, need, filled: filled[slot], remaining: Math.max(0, need - filled[slot]),
+  })).filter(s => s.remaining > 0);
+}
+
+function getPickRecommendations(availablePlayers, yourPicks, round) {
+  // Exclude 🚨 flagged players from all recommendations
+  const draftable = availablePlayers.filter(p => !p.note?.startsWith("🚨"));
+
+  // Option 1: Best 3 available overall
+  const bestOverall = draftable.slice(0, 3);
+
+  // Option 2: computed per-position on demand (returned as a function)
+  const bestByPos = (pos) => draftable.filter(p => p.pos === pos).slice(0, 3);
+
+  // Option 3: Roster needs — find most urgent unfilled slots, recommend top available
+  const needs = getRosterNeeds(yourPicks);
+  const sortedNeeds = [...needs].sort((a, b) => {
+    const sa = Math.max(...a.eligible.map(e => SCARCITY[e]?.score || 3));
+    const sb = Math.max(...b.eligible.map(e => SCARCITY[e]?.score || 3));
+    return sb - sa;
+  });
+  const needsRecs = [];
+  const usedIds = new Set();
+  for (const need of sortedNeeds) {
+    if (needsRecs.length >= 3) break;
+    const best = draftable.find(p => need.eligible.includes(p.pos) && !usedIds.has(p.id));
+    if (best) { needsRecs.push({ player: best, slot: need.slot }); usedIds.add(best.id); }
+  }
+
+  return { bestOverall, bestByPos, needsRecs, needs: sortedNeeds };
+}
+
+const ROUND_TIPS = [
+  "R1: Ohtani #1, Judge #2 clear consensus. Skubal/Skenes are the SP floor here.",
+  "R2: Balance — if you took a hitter grab Skubal/Crochet. SP value is massive in this format.",
+  "R3: Plug weakest position. Acuña/Tucker/Crochet/Gilbert all elite here.",
+  "R4: C scarcity. Raleigh (#13 ESPN pts) should be gone. Contreras (#27) is the target.",
+  "R5: SP runs start. Sanchez (#12 ESPN), Gilbert (#15), Webb (#22) are huge values.",
+  "R6: Remaining elite SP or best OF available. Carroll/Chourio/Wood in range.",
+  "R7: Closers. Diaz and Miller are the top targets. NFBC values them well above ESPN.",
+  "R8: Upside plays. Roman Anthony, Neto, Langford, James Wood if available.",
+  "R9: Joe Ryan (#30 ESPN pts) is a steal here. SP depth in this format is gold.",
+  "R10: RP holds — Munoz, Tanner Scott. Holds = 3pts each, your 3 bullpen slots matter.",
+  "R11: 2B/3B depth. Turang, Albies, Altuve still viable. Avoid Semien (spring fade). Buy at consensus not ESPN pts ADP.",
+  "R12: SP streaming depth. Bibee, Kirby, Gore. IP workhorses preferred.",
+  "R13: Best available. Flex positions give roster flexibility.",
+  "R14: Second closer or HD-heavy RP. Ryan Helsley, Jhoan Duran.",
+  "R15: UTIL slot — best remaining hitter regardless of position.",
+  "R16-18: Deep SPs. Volume arms who eat innings for your starts count.",
+  "R19-21: Lottery closers and elite speed bats. Victor Scott II = SB machine.",
+  "R22-24: Top prospects, high-ceiling SPs. Roki Sasaki worth the IP gamble.",
+  "R25-27: Pure upside — Aranda (sleeper 1B), injured returners, speed bats.",
+];
+
+function getPickTeam(pickNum) {
+  const round = Math.floor((pickNum - 1) / NUM_TEAMS);
+  const pos = (pickNum - 1) % NUM_TEAMS;
+  return round % 2 === 0 ? pos : (NUM_TEAMS - 1 - pos);
+}
+function getPickNumber(round, team) {
+  if (round % 2 === 0) return round * NUM_TEAMS + team + 1;
+  return round * NUM_TEAMS + (NUM_TEAMS - 1 - team) + 1;
+}
+
+function DraftBoard() {
+  const [picks, setPicks] = useState({}); // pickNum -> { playerId, isYours }
+  const [selectedPos, setSelectedPos] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [currentPick, setCurrentPick] = useState(1);
+  const [view, setView] = useState("board");
+  const [hoveredPlayer, setHoveredPlayer] = useState(null);
+  const [mode, setMode] = useState("yours"); // "yours" | "opponent"
+  const [recTab, setRecTab] = useState(1); // 1=best overall, 2=by position, 3=needs
+  const [recPos, setRecPos] = useState("SP"); // selected pos for tab 2
+
+  const allDraftedIds = useMemo(() => {
+    const ids = new Set();
+    Object.values(picks).forEach(p => ids.add(p.playerId));
+    return ids;
+  }, [picks]);
+
+  const availablePlayers = useMemo(() => {
+    return PLAYERS.filter(p => {
+      if (allDraftedIds.has(p.id)) return false;
+      if (selectedPos !== "ALL" && p.pos !== selectedPos) return false;
+      if (search && !p.name.toLowerCase().includes(search.toLowerCase()) && !p.team.toLowerCase().includes(search.toLowerCase())) return false;
+      return true;
+    });
+  }, [allDraftedIds, selectedPos, search]);
+
+  const yourPicks = useMemo(() => {
+    const result = [];
+    for (let r = 0; r < NUM_ROUNDS; r++) {
+      const pickNum = getPickNumber(r, YOUR_TEAM);
+      if (picks[pickNum]?.isYours) {
+        const player = PLAYERS.find(p => p.id === picks[pickNum].playerId);
+        if (player) result.push({ round: r + 1, player });
+      }
+    }
+    return result;
+  }, [picks]);
+
+  const draftForYou = (player) => {
+    if (currentPick > NUM_TEAMS * NUM_ROUNDS) return;
+    setPicks(prev => ({ ...prev, [currentPick]: { playerId: player.id, isYours: true } }));
+    setCurrentPick(prev => prev + 1);
+  };
+
+  const draftForOpponent = (player) => {
+    if (currentPick > NUM_TEAMS * NUM_ROUNDS) return;
+    setPicks(prev => ({ ...prev, [currentPick]: { playerId: player.id, isYours: false } }));
+    setCurrentPick(prev => prev + 1);
+  };
+
+
+  const handlePlayerClick = (player) => {
+    if (isDraftDone) return;
+    const isYourTurn = getPickTeam(currentPick) === YOUR_TEAM;
+    // In MY PICK mode on your turn → draft for you
+    // In OPP PICK mode OR it's not your turn → mark as opponent pick
+    if (mode === "yours" && isYourTurn) {
+      draftForYou(player);
+    } else {
+      draftForOpponent(player);
+    }
+  };
+
+  const undoLast = () => {
+    if (currentPick <= 1) return;
+    setPicks(prev => { const n = {...prev}; delete n[currentPick-1]; return n; });
+    setCurrentPick(prev => prev - 1);
+  };
+
+  const currentTeam = getPickTeam(currentPick);
+  const currentRound = Math.ceil(currentPick / NUM_TEAMS);
+  const isYourPick = currentTeam === YOUR_TEAM && currentPick <= NUM_TEAMS * NUM_ROUNDS;
+  const isDraftDone = currentPick > NUM_TEAMS * NUM_ROUNDS;
+  const tipIdx = Math.min(currentRound - 1, ROUND_TIPS.length - 1);
+
+  const getBoardPlayer = (round, team) => {
+    const pickNum = getPickNumber(round, team);
+    const pick = picks[pickNum];
+    if (!pick) return null;
+    return { player: PLAYERS.find(p => p.id === pick.playerId), isYours: pick.isYours };
+  };
+
+  const totalPts = yourPicks.reduce((s, {player}) => s + player.pts, 0);
+  const posCounts = yourPicks.reduce((acc, {player}) => { acc[player.pos]=(acc[player.pos]||0)+1; return acc; }, {});
+  const recs = useMemo(() => getPickRecommendations(availablePlayers, yourPicks, currentRound), [availablePlayers, yourPicks, currentRound]);
+
+  return (
+    <div style={{ fontFamily:"'IBM Plex Mono','Courier New',monospace", background:"#06090d", minHeight:"100vh", color:"#b0c4d4", display:"flex", flexDirection:"column" }}>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700;800&display=swap');
+        *{box-sizing:border-box;}
+        ::-webkit-scrollbar{width:4px;height:4px;}
+        ::-webkit-scrollbar-track{background:#06090d;}
+        ::-webkit-scrollbar-thumb{background:#1a3050;border-radius:2px;}
+        .pr{cursor:pointer;transition:background .1s;}
+        .pr:hover{background:#0c1a26!important;}
+        .nb{transition:all .12s;cursor:pointer;}
+        .nb:hover{background:#0e1c28!important;}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+        @keyframes fi{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+        .glow{animation:pulse 1.6s infinite;}
+        .fi{animation:fi .15s ease;}
+        .taken-row{opacity:0.35;text-decoration:line-through;}
+      `}</style>
+
+      {/* HEADER */}
+      <div style={{ background:"linear-gradient(90deg,#03070c,#071624,#03070c)", borderBottom:"2px solid #0b2236", padding:"9px 14px", display:"flex", alignItems:"center", gap:10, flexWrap:"wrap" }}>
+        <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontSize:21, fontWeight:800, color:"#e0f0ff", letterSpacing:2 }}>⚾ DRAFT WAR ROOM</div>
+        <div style={{ fontSize:9, color:"#1e3e56", letterSpacing:1.2 }}>ESPN · H2H POINTS · 10-TEAM · 27 ROUNDS</div>
+        <div style={{ flex:1 }}/>
+        {["board","roster","scoring"].map(v => (
+          <button key={v} className="nb" onClick={() => setView(v)} style={{
+            background:view===v?"#0a2840":"transparent", border:`1px solid ${view===v?"#1a608a":"#162636"}`,
+            color:view===v?"#5bc4ff":"#3a6070", padding:"4px 13px", borderRadius:3,
+            fontFamily:"'Barlow Condensed',sans-serif", fontSize:12, fontWeight:700, letterSpacing:1
+          }}>{v.toUpperCase()}</button>
+        ))}
+        <div style={{ background:isYourPick?"#051a0d":"#07101a", border:`1px solid ${isYourPick?"#165028":"#162636"}`, borderRadius:4, padding:"4px 11px", fontSize:11 }}>
+          {isDraftDone
+            ? <span style={{color:"#5bc4ff"}}>✓ DRAFT COMPLETE</span>
+            : <><span style={{color:"#2a5068"}}>PICK </span><span style={{color:"#c0daf0"}}>{currentPick}</span>
+               <span style={{color:"#2a5068"}}> · RD </span><span style={{color:"#c0daf0"}}>{currentRound}</span>
+               <span style={{color:"#2a5068"}}> · </span>
+               <span className={isYourPick?"glow":""} style={{color:isYourPick?"#48e870":"#8aabb8",fontWeight:600}}>
+                 {isYourPick ? "🟢 YOUR PICK" : TEAM_NAMES[currentTeam]}
+               </span></>
+          }
+        </div>
+      </div>
+
+      {/* ROUND TIP */}
+      {!isDraftDone && (
+        <div style={{ background:"#050e18", borderBottom:"1px solid #0a1e2e", padding:"5px 14px", display:"flex", gap:8, alignItems:"center" }}>
+          <span style={{ fontFamily:"'Barlow Condensed',sans-serif", fontSize:10, fontWeight:700, color:"#1a6040", letterSpacing:1 }}>💡 RD {currentRound}:</span>
+          <span style={{ fontSize:10, color:"#3a7888", flex:1 }}>{ROUND_TIPS[tipIdx]}</span>
+        </div>
+      )}
+
+      <div style={{ display:"flex", flex:1, overflow:"hidden" }}>
+
+        {/* LEFT: PLAYER POOL */}
+        <div style={{ width:320, borderRight:"1px solid #09192a", display:"flex", flexDirection:"column", background:"#040710" }}>
+
+          {/* MODE TOGGLE */}
+          <div style={{ display:"flex", gap:0, borderBottom:"1px solid #09192a" }}>
+            <button onClick={() => setMode("yours")} style={{
+              flex:1, padding:"9px 0", background:mode==="yours"?"#071e12":"#04080e",
+              border:"none", borderRight:"1px solid #09192a",
+              color:mode==="yours"?"#48e870":"#2a5060",
+              fontFamily:"'Barlow Condensed',sans-serif", fontSize:12, fontWeight:700, letterSpacing:.8, cursor:"pointer"
+            }}>🟢 MY PICK</button>
+            <button onClick={() => setMode("opponent")} style={{
+              flex:1, padding:"9px 0", background:mode==="opponent"?"#1a0808":"#04080e",
+              border:"none",
+              color:mode==="opponent"?"#ff6060":"#2a5060",
+              fontFamily:"'Barlow Condensed',sans-serif", fontSize:12, fontWeight:700, letterSpacing:.8, cursor:"pointer"
+            }}>🔴 OPP PICK</button>
+          </div>
+
+          <div style={{ padding:"2px 9px 5px", background:"#030609", borderBottom:"1px solid #09192a" }}>
+            <div style={{ fontSize:9, color:"#2a5060", lineHeight:1.6 }}>
+              {mode==="yours"
+                ? "Click a player when it's YOUR turn to add them to your roster."
+                : "Click a player to mark them as taken by an opponent. Pick counter advances."}
+            </div>
+          </div>
+
+          {/* SEARCH */}
+          <div style={{ padding:"7px 9px", borderBottom:"1px solid #09192a" }}>
+            <input placeholder="Search name / team..." value={search} onChange={e=>setSearch(e.target.value)} style={{
+              width:"100%", background:"#09131e", border:"1px solid #122030", borderRadius:3,
+              padding:"6px 9px", color:"#b0c4d4", fontFamily:"'IBM Plex Mono',monospace", fontSize:11, outline:"none"
+            }}/>
+          </div>
+
+          {/* POS FILTER */}
+          <div style={{ display:"flex", flexWrap:"wrap", gap:3, padding:"5px 9px", borderBottom:"1px solid #09192a" }}>
+            {POSITIONS.map(pos => {
+              const pc = POS_COLORS[pos];
+              const on = selectedPos===pos;
+              return <button key={pos} onClick={()=>setSelectedPos(pos)} style={{
+                background:on?(pc?.bg||"#1a2e3e"):"transparent",
+                border:`1px solid ${on?(pc?.border||"#2a4e66"):"#122030"}`,
+                color:on?(pc?.text||"#5bc4ff"):"#2e5060",
+                padding:"2px 7px", borderRadius:2, fontSize:9, cursor:"pointer",
+                fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700, letterSpacing:.5
+              }}>{pos}</button>;
+            })}
+          </div>
+
+          {/* COLUMN HEADERS */}
+          <div style={{ display:"grid", gridTemplateColumns:"20px 1fr 34px 50px", gap:2, padding:"4px 9px", borderBottom:"1px solid #09192a", fontSize:9, color:"#1e3e50", letterSpacing:.8 }}>
+            <span>#</span><span>PLAYER</span><span>POS</span><span style={{textAlign:"right"}}>PTS</span>
+          </div>
+
+          {/* PLAYER LIST */}
+          <div style={{ flex:1, overflowY:"auto" }}>
+            {availablePlayers.map((p, i) => {
+              const pc = POS_COLORS[p.pos]||POS_COLORS.SP;
+              const hov = hoveredPlayer===p.id;
+              const isOppMode = mode==="opponent";
+              return (
+                <div key={p.id} className="pr fi"
+                  onClick={() => handlePlayerClick(p)}
+                  onMouseEnter={() => setHoveredPlayer(p.id)}
+                  onMouseLeave={() => setHoveredPlayer(null)}
+                  style={{
+                    display:"grid", gridTemplateColumns:"20px 1fr 34px 50px", gap:2,
+                    padding:"6px 9px", borderBottom:"1px solid #07111a", alignItems:"center",
+                    background: hov ? (isOppMode?"#200a0a":"#0c1a26") : "transparent",
+                    borderLeft: hov ? `2px solid ${isOppMode?"#c04040":"#1a6040"}` : "2px solid transparent",
+                  }}>
+                  <span style={{fontSize:9,color:"#1e3e50"}}>{i+1}</span>
+                  <div>
+                    <div style={{fontSize:11,color:p.note?.startsWith("🚨")?"#c04040":p.note?.startsWith("🔥")?"#ffaa30":p.note?.startsWith("🟢")?"#50e878":"#b8d8f0",fontWeight:500}}>
+                      {p.note?.startsWith("🔥")?"🔥 ":p.note?.startsWith("🟢")?"★ ":p.note?.startsWith("🚨")?"🚨 ":""}{p.name}
+                    </div>
+                    <div style={{fontSize:9,color:"#1e4860"}}>{p.team}</div>
+                  </div>
+                  <span style={{ background:pc.bg, color:pc.text, border:`1px solid ${pc.border}`, borderRadius:2, padding:"1px 3px", fontSize:8, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700 }}>{p.pos}</span>
+                  <span style={{fontSize:10,color:"#4a9ac0",textAlign:"right",fontWeight:500}}>{p.pts}</span>
+                </div>
+              );
+            })}
+            {availablePlayers.length===0 && <div style={{padding:20,textAlign:"center",color:"#1e3e50",fontSize:11}}>No players found</div>}
+          </div>
+
+          {/* HOVER NOTE */}
+          {hoveredPlayer && (() => {
+            const p = PLAYERS.find(pl=>pl.id===hoveredPlayer);
+            return p?.note ? (
+              <div style={{ padding:"7px 9px", borderTop:"1px solid #09192a", background:"#05101a", fontSize:9, color:"#3a7080", lineHeight:1.5, minHeight:42 }}>
+                <span style={{color:"#90c0d8",fontWeight:600}}>{p.name}: </span>{p.note}
+              </div>
+            ) : null;
+          })()}
+
+          {/* ACTIONS */}
+          <div style={{ padding:7, borderTop:"1px solid #09192a", display:"flex", gap:5 }}>
+            {isYourPick && mode==="yours" && availablePlayers.length>0 && (
+              <button onClick={() => draftForYou(availablePlayers[0])} style={{
+                flex:1, background:"#061812", border:"1px solid #165030", color:"#48e870",
+                padding:"7px 0", borderRadius:3, fontSize:10, cursor:"pointer",
+                fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700, letterSpacing:.8,
+                transition:"all .15s"
+              }}>▲ DRAFT TOP</button>
+            )}
+            {!isYourPick && availablePlayers.length>0 && (
+              <button onClick={() => draftForOpponent(availablePlayers[0])} style={{
+                flex:1, background:"#180606", border:"1px solid #501616", color:"#e06060",
+                padding:"7px 0", borderRadius:3, fontSize:10, cursor:"pointer",
+                fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700, letterSpacing:.8
+              }}>✕ MARK TOP TAKEN</button>
+            )}
+            <button className="nb" onClick={undoLast} style={{
+              background:"#120808", border:"1px solid #281010", color:"#603030",
+              padding:"7px 10px", borderRadius:3, fontSize:9, cursor:"pointer"
+            }}>UNDO</button>
+          </div>
+        </div>
+
+        {/* MAIN CONTENT */}
+        <div style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column" }}>
+
+          {/* PICK RECOMMENDATIONS PANEL */}
+          {!isDraftDone && (
+            <div style={{ borderBottom:"1px solid #0a1e2e", background:"#04080f", flexShrink:0 }}>
+              {/* Tab bar */}
+              <div style={{ display:"flex", borderBottom:"1px solid #09192a" }}>
+                {[
+                  { id:1, label:"① BEST AVAILABLE" },
+                  { id:2, label:"② BY POSITION" },
+                  { id:3, label:"③ ROSTER NEEDS" },
+                ].map(t => (
+                  <button key={t.id} onClick={() => setRecTab(t.id)} style={{
+                    flex:1, padding:"7px 4px", background:recTab===t.id?"#071624":"transparent",
+                    border:"none", borderBottom:recTab===t.id?"2px solid #1a6090":"2px solid transparent",
+                    color:recTab===t.id?"#5bc4ff":"#2a5068",
+                    fontFamily:"'Barlow Condensed',sans-serif", fontSize:11, fontWeight:700, letterSpacing:.8, cursor:"pointer"
+                  }}>{t.label}</button>
+                ))}
+              </div>
+
+              {/* Tab 1: Best overall */}
+              {recTab===1 && (
+                <div style={{ padding:"8px 12px" }}>
+                  <div style={{ fontSize:9, color:"#2a5068", marginBottom:6 }}>Top 3 players remaining regardless of position</div>
+                  <div style={{ display:"flex", gap:8 }}>
+                    {recs.bestOverall.map((p, i) => {
+                      const pc = POS_COLORS[p.pos]||POS_COLORS.SP;
+                      return (
+                        <div key={p.id} onClick={() => handlePlayerClick(p)} style={{
+                          flex:1, background:"#071828", border:`1px solid ${i===0?"#1a6090":"#0d2030"}`,
+                          borderRadius:4, padding:"8px 10px", cursor:"pointer",
+                          transition:"all .15s",
+                        }}
+                        onMouseEnter={e=>e.currentTarget.style.background="#0c2038"}
+                        onMouseLeave={e=>e.currentTarget.style.background="#071828"}>
+                          <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
+                            <span style={{ fontFamily:"'Barlow Condensed',sans-serif", fontSize:11, fontWeight:800, color:i===0?"#5bc4ff":"#3a6a80" }}>#{i+1}</span>
+                            <span style={{ background:pc.bg, color:pc.text, border:`1px solid ${pc.border}`, borderRadius:2, padding:"0 4px", fontSize:9, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700 }}>{p.pos}</span>
+                          </div>
+                          <div style={{ fontSize:11, color:"#b8d8f0", fontWeight:500 }}>{p.name}</div>
+                          <div style={{ fontSize:9, color:"#2a5068", marginTop:1 }}>{p.team} · <span style={{color:"#4a9ac0"}}>{p.pts} pts</span></div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: By position */}
+              {recTab===2 && (
+                <div style={{ padding:"8px 12px" }}>
+                  <div style={{ display:"flex", gap:4, marginBottom:8, flexWrap:"wrap" }}>
+                    {POSITIONS.filter(p => p !== "ALL").map(pos => {
+                      const sc = SCARCITY[pos];
+                      return (
+                        <button key={pos} onClick={() => setRecPos(pos)} style={{
+                          background:recPos===pos?(POS_COLORS[pos]?.bg||"#1a2e3e"):"transparent",
+                          border:`1px solid ${recPos===pos?(POS_COLORS[pos]?.border||"#2a4e6a"):"#122030"}`,
+                          color:recPos===pos?(POS_COLORS[pos]?.text||"#5bc4ff"):"#2e5060",
+                          padding:"2px 8px", borderRadius:2, fontSize:9, cursor:"pointer",
+                          fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700,
+                        }}>
+                          {pos}
+                          {sc && <span style={{ marginLeft:3, fontSize:8, color:sc.color }}>{'●'.repeat(Math.round(sc.score/3))}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {SCARCITY[recPos] && (
+                    <div style={{ marginBottom:6, padding:"4px 8px", background:"#06101a", borderRadius:3, border:`1px solid ${SCARCITY[recPos].color}22` }}>
+                      <span style={{ fontSize:9, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700, color:SCARCITY[recPos].color }}>{SCARCITY[recPos].label} </span>
+                      <span style={{ fontSize:9, color:"#3a6a7a" }}>{SCARCITY[recPos].reason}</span>
+                    </div>
+                  )}
+                  <div style={{ display:"flex", gap:8 }}>
+                    {recs.bestByPos(recPos).length === 0
+                      ? <div style={{fontSize:10,color:"#2a5068",padding:8}}>No {recPos} remaining</div>
+                      : recs.bestByPos(recPos).map((p, i) => {
+                          const pc = POS_COLORS[p.pos]||POS_COLORS.SP;
+                          return (
+                            <div key={p.id} onClick={() => handlePlayerClick(p)} style={{
+                              flex:1, background:"#071828", border:`1px solid ${i===0?"#1a6090":"#0d2030"}`,
+                              borderRadius:4, padding:"8px 10px", cursor:"pointer",
+                            }}
+                            onMouseEnter={e=>e.currentTarget.style.background="#0c2038"}
+                            onMouseLeave={e=>e.currentTarget.style.background="#071828"}>
+                              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
+                                <span style={{ fontFamily:"'Barlow Condensed',sans-serif", fontSize:11, fontWeight:800, color:i===0?"#5bc4ff":"#3a6a80" }}>#{i+1}</span>
+                                <span style={{ fontSize:9, color:"#2a5068" }}>ADP {p.adp}</span>
+                              </div>
+                              <div style={{ fontSize:11, color:"#b8d8f0", fontWeight:500 }}>{p.name}</div>
+                              <div style={{ fontSize:9, color:"#2a5068", marginTop:1 }}>{p.team} · <span style={{color:"#4a9ac0"}}>{p.pts} pts</span></div>
+                            </div>
+                          );
+                        })
+                    }
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 3: Roster needs */}
+              {recTab===3 && (
+                <div style={{ padding:"8px 12px" }}>
+                  <div style={{ fontSize:9, color:"#2a5068", marginBottom:6 }}>
+                    Ranked by positional scarcity × unfilled slots
+                  </div>
+                  {recs.needsRecs.length === 0
+                    ? <div style={{fontSize:10,color:"#50e878",padding:8}}>✓ All starting slots filled! Focus on depth.</div>
+                    : (
+                      <div style={{ display:"flex", gap:8 }}>
+                        {recs.needsRecs.map(({ player: p, slot }, i) => {
+                          const pc = POS_COLORS[p.pos]||POS_COLORS.SP;
+                          const sc = SCARCITY[p.pos];
+                          return (
+                            <div key={p.id} onClick={() => handlePlayerClick(p)} style={{
+                              flex:1, background:"#071828",
+                              border:`1px solid ${i===0?(sc?.color||"#1a6090"):"#0d2030"}`,
+                              borderRadius:4, padding:"8px 10px", cursor:"pointer",
+                            }}
+                            onMouseEnter={e=>e.currentTarget.style.background="#0c2038"}
+                            onMouseLeave={e=>e.currentTarget.style.background="#071828"}>
+                              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
+                                <span style={{ fontSize:8, color:sc?.color||"#3a6a80", fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700 }}>
+                                  FILL {slot} · {sc?.label||""}
+                                </span>
+                                <span style={{ background:pc.bg, color:pc.text, border:`1px solid ${pc.border}`, borderRadius:2, padding:"0 4px", fontSize:9, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700 }}>{p.pos}</span>
+                              </div>
+                              <div style={{ fontSize:11, color:"#b8d8f0", fontWeight:500 }}>{p.name}</div>
+                              <div style={{ fontSize:9, color:"#2a5068", marginTop:1 }}>{p.team} · <span style={{color:"#4a9ac0"}}>{p.pts} pts</span></div>
+                              {sc && <div style={{ fontSize:8, color:"#2a4a5a", marginTop:3, lineHeight:1.4 }}>{sc.reason}</div>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )
+                  }
+                  {/* Scarcity legend */}
+                  <div style={{ marginTop:8, display:"flex", gap:8, flexWrap:"wrap" }}>
+                    {Object.entries(SCARCITY).map(([pos, s]) => (
+                      <div key={pos} style={{ fontSize:8, color:"#2a4a5a" }}>
+                        <span style={{ color:s.color }}>{pos}</span>
+                        <span style={{ color:"#1a3040" }}>={s.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* BOARD VIEW */}
+          {view==="board" && (
+            <div style={{ padding:10 }}>
+              <div style={{ marginBottom:8, display:"flex", alignItems:"center", gap:12 }}>
+                <span style={{ fontFamily:"'Barlow Condensed',sans-serif", fontSize:13, fontWeight:700, color:"#1e4e6a", letterSpacing:2 }}>
+                  DRAFT BOARD · {currentPick-1}/{NUM_TEAMS*NUM_ROUNDS} PICKS
+                </span>
+                <div style={{ display:"flex", gap:10, fontSize:9, color:"#3a6a7a" }}>
+                  <span><span style={{color:"#48e870"}}>■</span> Your pick</span>
+                  <span><span style={{color:"#c04040"}}>■</span> Opponent</span>
+                </div>
+              </div>
+              <div style={{ overflowX:"auto" }}>
+                <table style={{ borderCollapse:"collapse", minWidth:1050 }}>
+                  <thead>
+                    <tr>
+                      <th style={{ width:30, padding:"4px", fontSize:8, color:"#1e3e50", borderBottom:"1px solid #09192a", textAlign:"center" }}>RD</th>
+                      {TEAM_NAMES.map((name,i) => (
+                        <th key={i} style={{ padding:"4px 3px", fontSize:8, color:i===YOUR_TEAM?"#3a90c0":"#1e3e50", textAlign:"center", borderBottom:"1px solid #09192a", background:i===YOUR_TEAM?"#03080f":"transparent", fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700, letterSpacing:.5, whiteSpace:"nowrap" }}>{name}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({length:NUM_ROUNDS},(_,r) => (
+                      <tr key={r}>
+                        <td style={{ textAlign:"center", fontSize:9, color:"#1a3a50", padding:"2px 3px", borderBottom:"1px solid #05090e" }}>{r+1}</td>
+                        {Array.from({length:NUM_TEAMS},(_,t) => {
+                          const result = getBoardPlayer(r,t);
+                          const pickNum = getPickNumber(r,t);
+                          const isNext = pickNum===currentPick;
+                          const isY = t===YOUR_TEAM;
+                          const pc = result?.player ? (POS_COLORS[result.player.pos]||POS_COLORS.SP) : null;
+                          const isYoursDraft = result?.isYours;
+                          return (
+                            <td key={t} style={{ padding:"2px 2px", borderBottom:"1px solid #05090e", background:isY?"#03080f":"transparent", verticalAlign:"middle" }}>
+                              {result?.player ? (
+                                <div style={{
+                                  background: isYoursDraft ? "#071828" : "#1a0808",
+                                  border:`1px solid ${isYoursDraft?"#163252":"#4a1010"}`,
+                                  borderRadius:2, padding:"2px 4px", minWidth:78
+                                }}>
+                                  <span style={{ background:pc?.bg, color:pc?.text, borderRadius:1, padding:"0 3px", fontSize:7, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700 }}>{result.player.pos}</span>
+                                  <div style={{ fontSize:9, color:isYoursDraft?"#7ab8d8":"#a05050", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis", maxWidth:86 }}>
+                                    {result.player.name.split(" ").pop()}
+                                  </div>
+                                </div>
+                              ) : isNext ? (
+                                <div className="glow" style={{ background:isY?"#051610":"#070f18", border:`1px dashed ${isY?"#165030":"#163050"}`, borderRadius:2, padding:"2px 4px", minWidth:78, textAlign:"center", fontSize:8, color:isY?"#40c060":"#1a4060" }}>
+                                  {isY?"← YOU":"CLK"}
+                                </div>
+                              ) : (
+                                <div style={{ border:"1px solid #05090e", borderRadius:2, padding:"2px 4px", minWidth:78, minHeight:26 }}/>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ROSTER VIEW */}
+          {view==="roster" && (
+            <div style={{ padding:18 }}>
+              <div style={{ marginBottom:14, fontFamily:"'Barlow Condensed',sans-serif", fontSize:13, fontWeight:700, color:"#1e4e6a", letterSpacing:2 }}>YOUR ROSTER · {yourPicks.length}/{NUM_ROUNDS} PICKS</div>
+              {yourPicks.length===0
+                ? <div style={{color:"#1a3a50",fontSize:12,padding:20}}>No picks yet. Use MY PICK mode and click players as you draft them.</div>
+                : (
+                  <>
+                    <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(185px,1fr))", gap:7, marginBottom:16 }}>
+                      {yourPicks.map(({round,player}) => {
+                        const pc = POS_COLORS[player.pos]||POS_COLORS.SP;
+                        return (
+                          <div key={round} className="fi" style={{ background:"#070e1a", border:`1px solid ${pc.border}`, borderRadius:4, padding:"9px 11px" }}>
+                            <div style={{ display:"flex", justifyContent:"space-between", marginBottom:3 }}>
+                              <span style={{ background:pc.bg, color:pc.text, borderRadius:2, padding:"1px 5px", fontSize:9, fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700 }}>{player.pos}</span>
+                              <span style={{ fontSize:8, color:"#1a3a50" }}>RD {round}</span>
+                            </div>
+                            <div style={{ fontSize:12, color:"#b0cce0", fontWeight:500, marginBottom:1 }}>{player.name}</div>
+                            <div style={{ fontSize:9, color:"#1e4e6a" }}>{player.team} · <span style={{color:"#3a90b8"}}>{player.pts} pts</span></div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div style={{ background:"#050e18", border:"1px solid #0a2030", borderRadius:5, padding:14 }}>
+                      <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontSize:11, color:"#1e4e6a", letterSpacing:1, marginBottom:9 }}>SUMMARY</div>
+                      <div style={{ display:"flex", gap:18, flexWrap:"wrap", alignItems:"flex-end" }}>
+                        {Object.entries(posCounts).map(([pos,count]) => {
+                          const pc=POS_COLORS[pos]||POS_COLORS.SP;
+                          return <div key={pos} style={{textAlign:"center"}}><div style={{color:pc.text,fontSize:10,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700}}>{pos}</div><div style={{color:"#c0daf0",fontSize:18,fontWeight:600}}>{count}</div></div>;
+                        })}
+                        <div style={{ marginLeft:"auto", textAlign:"right" }}>
+                          <div style={{ color:"#2a6888", fontSize:10, fontFamily:"'Barlow Condensed',sans-serif", letterSpacing:1 }}>PROJ PTS</div>
+                          <div style={{ color:"#5bc4ff", fontSize:24, fontWeight:600, fontFamily:"'Barlow Condensed',sans-serif" }}>{totalPts.toLocaleString()}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )
+              }
+            </div>
+          )}
+
+          {/* SCORING VIEW */}
+          {view==="scoring" && (
+            <div style={{ padding:18, maxWidth:720 }}>
+              <div style={{ marginBottom:14, fontFamily:"'Barlow Condensed',sans-serif", fontSize:13, fontWeight:700, color:"#1e4e6a", letterSpacing:2 }}>SCORING + STRATEGY</div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:12 }}>
+                {[
+                  { title:"BATTING", rows:[["Total Bases (TB)","+1","HR=4, 3B=3, 2B=2, 1B=1. Power is king."],["Walks (BB)","+1","OBP matters."],["Runs (R)","+1","Lineup spot matters."],["RBI","+1","Run producers at heart of good lineups."],["Stolen Bases (SB)","+1","Full value. Speed bats not devalued."],["Strikeouts (K)","-1","Huge negative. Avoid high-K sluggers."]] },
+                  { title:"PITCHING", rows:[["Innings Pitched (IP)","+3","Most important stat. 200 IP = 600 base pts."],["Quality Starts (QS)","+3","Bonus ON TOP of IP. QS rate critical."],["Wins (W)","+3","Team-dependent but significant."],["Holds (HD)","+3","Setup men with HD rate = elite RP targets."],["Saves (SV)","+3","Closers very valuable in 3 bullpen slots."],["Strikeouts (K)","+1","Good but secondary to IP/QS."],["Earned Runs (ER)","-2","Biggest drain. Avoid shaky ERAs."],["Losses (L)","-3","Don't stream bad-matchup SPs."],["Hits (H)","-1","Low-WHIP arms gain value."],["Walks (BB)","-1","Command pitchers preferred."],["Blown Saves (BS)","-3","Avoid shaky closers."]] }
+                ].map(({title,rows}) => (
+                  <div key={title} style={{ background:"#050e18", border:"1px solid #0a2030", borderRadius:5, overflow:"hidden" }}>
+                    <div style={{ background:"#071624", padding:"7px 12px", fontFamily:"'Barlow Condensed',sans-serif", fontSize:12, fontWeight:700, color:"#2a6888", letterSpacing:1 }}>{title}</div>
+                    {rows.map(([stat,val,tip]) => (
+                      <div key={stat} style={{ display:"grid", gridTemplateColumns:"1fr 36px", padding:"6px 12px", borderTop:"1px solid #071018", alignItems:"start" }}>
+                        <div><div style={{fontSize:10,color:"#6a9ab0"}}>{stat}</div><div style={{fontSize:8,color:"#1e3e50",marginTop:1,lineHeight:1.4}}>{tip}</div></div>
+                        <div style={{ fontSize:13, fontWeight:700, textAlign:"right", color:val.startsWith("-")?"#c04040":"#48c068", fontFamily:"'Barlow Condensed',sans-serif" }}>{val}</div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div style={{ background:"#050e18", border:"1px solid #0a2030", borderRadius:5, padding:14 }}>
+                <div style={{ fontFamily:"'Barlow Condensed',sans-serif", fontSize:11, color:"#1e4e6a", letterSpacing:1, marginBottom:8 }}>⚡ KEY EDGES FOR YOUR FORMAT</div>
+                {[
+                  ["IP VOLUME IS THE #1 LEVER","200-IP workhorse = 600 base pts from innings alone. Sanchez, Gilbert, Webb, Joe Ryan all undervalued vs consensus."],
+                  ["AVOID HIGH-K HITTERS","Alonso's ~160 Ks = -160 pts. Prefer contact hitters with similar power. Vlad Jr., Mookie, Marte win here."],
+                  ["HOLDS = UNDERVALUED BULLPEN GOLD","3 bullpen slots + Holds worth 3pts = elite setup men (Tanner Scott, Munoz) score like mid-tier SPs."],
+                  ["SUNDAY SURGE EXPLOIT","Enter Sunday at 9 starts → slot 6 SPs → can reach 15 total starts on the week."],
+                  ["5 WAIVER ADDS/WEEK","Don't burn adds on streaming SPs with bad matchups. Save for injured player replacements."],
+                  ["ESPN POINTS vs CONSENSUS GAP","Sanchez (#12 vs #27), Gilbert (#15 vs #38), Webb (#22 vs #44), Joe Ryan (#30 vs consensus 60+). These are your edges."],
+                ].map(([t,d]) => (
+                  <div key={t} style={{ marginBottom:7, paddingBottom:7, borderBottom:"1px solid #07101a" }}>
+                    <div style={{ fontSize:10, color:"#4a9ab8", fontFamily:"'Barlow Condensed',sans-serif", fontWeight:700, letterSpacing:.5 }}>{t}</div>
+                    <div style={{ fontSize:9, color:"#2a5868", marginTop:2, lineHeight:1.5 }}>{d}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(DraftBoard));
+</script>
+</body>
+</html>
